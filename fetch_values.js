@@ -4,31 +4,42 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-blink-features=AutomationControlled'
+    ]
   });
 
   const context = await browser.newContext({
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    viewport: { width: 1280, height: 800 }
+  });
+
+  // Скрываем признак автоматизации для Cloudflare
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
   });
 
   const page = await context.newPage();
 
-  // Блокируем картинки и рекламу, чтобы страница загружалась за 2 секунды
+  // Блокируем только тяжелые картинки и рекламу (скрипты и стили оставляем)
   await page.route('**/*', (route) => {
     const type = route.request().resourceType();
     const url = route.request().url();
-    if (type === 'image' || type === 'media' || type === 'font' || url.includes('playwire') || url.includes('googlesyndication')) {
+    if (type === 'image' || type === 'media' || url.includes('playwire') || url.includes('googlesyndication')) {
       return route.abort();
     }
     return route.continue();
   });
 
-  console.log('Открываю Elvebredd...');
+  console.log('Открываю страницу калькулятора Elvebredd...');
   await page.goto('https://elvebredd.com', {
     waitUntil: 'domcontentloaded',
     timeout: 45000
   });
 
+  console.log('Заголовок страницы:', await page.title());
   console.log('Жду запись каталога в IndexedDB...');
   let catalogData = null;
 

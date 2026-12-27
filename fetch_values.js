@@ -85,25 +85,29 @@ const { chromium } = require('playwright');
     pets: {}
   };
 
+   const num = (a, b) => {
+    const v1 = parseFloat(a);
+    if (!isNaN(v1) && v1 > 0) return v1;
+    const v2 = parseFloat(b);
+    if (!isNaN(v2) && v2 > 0) return v2;
+    return 0;
+  };
+
   for (const item of raw.pets) {
-    const name = item.name || item[' '];
+    const name = (item.name || item[' '] || '').trim();
     if (!name) continue;
     compact.pets[name] = {
-      r_np: item['rvalue - nopotion'] ?? item.rvalue ?? 0,
-      r_r:  item['rvalue - ride'] ?? item.rvalue ?? 0,
-      r_f:  item['rvalue - fly'] ?? item.rvalue ?? 0,
-      r_fr: item['rvalue - fly&ride'] ?? item.rvalue ?? 0,
-      n_np: item['nvalue - nopotion'] ?? item.nvalue ?? 0,
-      n_r:  item['nvalue - ride'] ?? item.nvalue ?? 0,
-      n_f:  item['nvalue - fly'] ?? item.nvalue ?? 0,
-      n_fr: item['nvalue - fly&ride'] ?? item.nvalue ?? 0,
-      m_np: item['mvalue - nopotion'] ?? item.mvalue ?? 0,
-      m_r:  item['mvalue - ride'] ?? item.mvalue ?? 0,
-      m_f:  item['mvalue - fly'] ?? item.mvalue ?? 0,
-      m_fr: item['mvalue - fly&ride'] ?? item.mvalue ?? 0
+      r_np: num(item['rvalue - nopotion'], item.rvalue),
+      r_r:  num(item['rvalue - ride'], item.rvalue),
+      r_f:  num(item['rvalue - fly'], item.rvalue),
+      r_fr: num(item['rvalue - fly&ride'], item.rvalue),
+      n_np: num(item['nvalue - nopotion'], item.nvalue),
+      n_r:  num(item['nvalue - ride'], item.nvalue),
+      n_f:  num(item['nvalue - fly'], item.nvalue),
+      n_fr: num(item['nvalue - fly&ride'], item.nvalue),
+      m_np: num(item['mvalue - nopotion'], item.mvalue),
+      m_r:  num(item['mvalue - ride'], item.mvalue),
+      m_f:  num(item['mvalue - fly'], item.mvalue),
+      m_fr: num(item['mvalue - fly&ride'], item.mvalue)
     };
   }
-
-  fs.writeFileSync('values.json', JSON.stringify(compact));
-  console.log(`Готово! Версия: ${compact.version}, сохранено предметов: ${Object.keys(compact.pets).length}`);
-})();

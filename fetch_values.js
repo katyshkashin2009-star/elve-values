@@ -22,7 +22,6 @@ const { chromium } = require('playwright');
 
   const page = await context.newPage();
 
-  // Собираем адрес калькулятора без обрезки ссылок
   const baseUrl = ['https:/', 'elvebredd.com', 'adopt-me-calculator'].join('/');
   console.log('Открываю:', baseUrl);
 
@@ -31,7 +30,6 @@ const { chromium } = require('playwright');
     timeout: 45000
   });
 
-  console.log('Заголовок страницы:', await page.title());
   console.log('Жду запись каталога в IndexedDB...');
   let catalogData = null;
 
@@ -85,7 +83,7 @@ const { chromium } = require('playwright');
     pets: {}
   };
 
-   const num = (a, b) => {
+  const num = (a, b) => {
     const v1 = parseFloat(a);
     if (!isNaN(v1) && v1 > 0) return v1;
     const v2 = parseFloat(b);
@@ -111,3 +109,7 @@ const { chromium } = require('playwright');
       m_fr: num(item['mvalue - fly&ride'], item.mvalue)
     };
   }
+
+  fs.writeFileSync('values.json', JSON.stringify(compact));
+  console.log(`Готово! Версия: ${compact.version}, сохранено предметов: ${Object.keys(compact.pets).length}`);
+})();

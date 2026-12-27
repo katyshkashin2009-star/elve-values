@@ -16,25 +16,17 @@ const { chromium } = require('playwright');
     viewport: { width: 1280, height: 800 }
   });
 
-  // Скрываем признак автоматизации для Cloudflare
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
   });
 
   const page = await context.newPage();
 
-  // Блокируем только тяжелые картинки и рекламу (скрипты и стили оставляем)
-  await page.route('**/*', (route) => {
-    const type = route.request().resourceType();
-    const url = route.request().url();
-    if (type === 'image' || type === 'media' || url.includes('playwire') || url.includes('googlesyndication')) {
-      return route.abort();
-    }
-    return route.continue();
-  });
+  // Собираем адрес калькулятора без обрезки ссылок
+  const baseUrl = ['https:/', 'elvebredd.com', 'adopt-me-calculator'].join('/');
+  console.log('Открываю:', baseUrl);
 
-  console.log('Открываю страницу калькулятора Elvebredd...');
-  await page.goto('https://elvebredd.com', {
+  await page.goto(baseUrl, {
     waitUntil: 'domcontentloaded',
     timeout: 45000
   });

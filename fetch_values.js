@@ -91,23 +91,41 @@ const { chromium } = require('playwright');
     return 0;
   };
 
-  for (const item of raw.pets) {
-    const name = (item.name || item[' '] || '').trim();
-    if (!name) continue;
-    compact.pets[name] = {
-      r_np: num(item['rvalue - nopotion'], item.rvalue),
-      r_r:  num(item['rvalue - ride'], item.rvalue),
-      r_f:  num(item['rvalue - fly'], item.rvalue),
-      r_fr: num(item['rvalue - fly&ride'], item.rvalue),
-      n_np: num(item['nvalue - nopotion'], item.nvalue),
-      n_r:  num(item['nvalue - ride'], item.nvalue),
-      n_f:  num(item['nvalue - fly'], item.nvalue),
-      n_fr: num(item['nvalue - fly&ride'], item.nvalue),
-      m_np: num(item['mvalue - nopotion'], item.mvalue),
-      m_r:  num(item['mvalue - ride'], item.mvalue),
-      m_f:  num(item['mvalue - fly'], item.mvalue),
-      m_fr: num(item['mvalue - fly&ride'], item.mvalue)
-    };
+  const addItemsFromList = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const name = (item.name || item[' '] || item.title || '').trim();
+      if (!name) continue;
+
+      const baseVal = num(
+        item['rvalue - nopotion'],
+        num(item.rvalue, num(item.value, item.val))
+      );
+
+      compact.pets[name] = {
+        r_np: baseVal,
+        r_r:  num(item['rvalue - ride'], item.rvalue),
+        r_f:  num(item['rvalue - fly'], item.rvalue),
+        r_fr: num(item['rvalue - fly&ride'], item.rvalue),
+        n_np: num(item['nvalue - nopotion'], item.nvalue),
+        n_r:  num(item['nvalue - ride'], item.nvalue),
+        n_f:  num(item['nvalue - fly'], item.nvalue),
+        n_fr: num(item['nvalue - fly&ride'], item.nvalue),
+        m_np: num(item['mvalue - nopotion'], item.mvalue),
+        m_r:  num(item['mvalue - ride'], item.mvalue),
+        m_f:  num(item['mvalue - fly'], item.mvalue),
+        m_fr: num(item['mvalue - fly&ride'], item.mvalue)
+      };
+    }
+  };
+
+  console.log('Доступные разделы в базе Elvebredd:', Object.keys(raw));
+  for (const [key, val] of Object.entries(raw)) {
+    if (Array.isArray(val)) {
+      console.log(`Обрабатываю раздел "${key}": ${val.length} шт.`);
+      addItemsFromList(val);
+    }
   }
 
   fs.writeFileSync('values.json', JSON.stringify(compact));

@@ -131,6 +131,7 @@ const { chromium } = require('playwright');
         num(item.rvalue, num(item.value, item.val))
       );
 
+      const keys = ['r_np', 'r_r', 'r_f', 'r_fr', 'n_np', 'n_r', 'n_f', 'n_fr', 'm_np', 'm_r', 'm_f', 'm_fr'];
       const petObj = {
         r_np: baseVal,
         r_r:  num(item['rvalue - ride'], item.rvalue),
@@ -143,35 +144,42 @@ const { chromium } = require('playwright');
         m_np: num(item['mvalue - nopotion'], item.mvalue),
         m_r:  num(item['mvalue - ride'], item.mvalue),
         m_f:  num(item['mvalue - fly'], item.mvalue),
-        m_fr: num(item['mvalue - fly&ride'], item.mvalue)
+        m_fr: num(item['mvalue - fly&ride'], item.mvalue),
+        trends: {}
       };
 
-      // Сравниваем с прошлым значением в репозитории
       const prev = prevPets[name];
-      let trend = (prev && prev.trend) ? prev.trend : 'stable';
+      const prevTrends = (prev && typeof prev.trends === 'object') ? prev.trends : {};
+      let overallTrend = (prev && prev.trend) ? prev.trend : 'stable';
 
-      // Проверяем также встроенные поля спроса/тренда на самом Elvebredd, если есть
       const rawTrend = String(item.trend || item.demand || item.status || '').toLowerCase();
       if (rawTrend.includes('up') || rawTrend.includes('rise') || rawTrend.includes('overpay')) {
-        trend = 'up';
+        overallTrend = 'up';
       } else if (rawTrend.includes('down') || rawTrend.includes('drop') || rawTrend.includes('htt') || rawTrend.includes('unstable')) {
-        trend = 'down';
-      } else if (prev) {
-        const oldScore = getScore(prev);
-        const newScore = getScore(petObj);
-        if (oldScore > 0 && newScore > 0) {
-          if (newScore > oldScore * 1.005) {
-            trend = 'up';
-          } else if (newScore < oldScore * 0.995) {
-            trend = 'down';
-          }
-        }
+        overallTrend = 'down';
       }
 
-      if (trend === 'up') upCount++;
-      if (trend === 'down') downCount++;
+      for (const k of keys) {
+        let vTrend = prevTrends[k] || overallTrend;
+        if (prev && prev[k] > 0 && petObj[k] > 0) {
+          if (petObj[k] > prev[k] * 1.005) {
+            vTrend = 'up';
+          } else if (petObj[k] < prev[k] * 0.995) {
+            vTrend = 'down';
+          }
+        }
+        petObj.trends[k] = vTrend;
+      }
 
-      petObj.trend = trend;
+      if (Object.values(petObj.trends).includes('down')) {
+        overallTrend = 'down';
+        downCount++;
+      } else if (Object.values(petObj.trends).includes('up')) {
+        overallTrend = 'up';
+        upCount++;
+      }
+
+      petObj.trend = overallTrend;
       compact.pets[name] = petObj;
     }
   };

@@ -2,6 +2,20 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 
 (async () => {
+  // 1. Читаем прошлый values.json из репозитория для сравнения цен
+  let prevPets = {};
+  try {
+    if (fs.existsSync('values.json')) {
+      const prevRaw = JSON.parse(fs.readFileSync('values.json', 'utf8'));
+      if (prevRaw && typeof prevRaw.pets === 'object') {
+        prevPets = prevRaw.pets;
+        console.log(`Загружен прошлый values.json (${Object.keys(prevPets).length} шт.) для расчёта трендов.`);
+      }
+    }
+  } catch (e) {
+    console.warn('Не удалось прочитать прошлый values.json:', e.message);
+  }
+
   const browser = await chromium.launch({
     headless: true,
     args: [
@@ -91,6 +105,20 @@ const { chromium } = require('playwright');
     return 0;
   };
 
+  const getScore = (obj) => {
+    if (!obj || typeof obj !== 'object') return 0;
+    const keys = ['r_np', 'r_r', 'r_f', 'r_fr', 'n_np', 'n_r', 'n_f', 'n_fr', 'm_np', 'm_r', 'm_f', 'm_fr'];
+    let sum = 0;
+    for (const k of keys) {
+      const val = parseFloat(obj[k]);
+      if (!isNaN(val) && val > 0) sum += val;
+    }
+    return sum;
+  };
+
+  let upCount = 0;
+  let downCount = 0;
+
   const addItemsFromList = (list) => {
     if (!Array.isArray(list)) return;
     for (const item of list) {
@@ -103,7 +131,7 @@ const { chromium } = require('playwright');
         num(item.rvalue, num(item.value, item.val))
       );
 
-      compact.pets[name] = {
+      const petObj = {
         r_np: baseVal,
         r_r:  num(item['rvalue - ride'], item.rvalue),
         r_f:  num(item['rvalue - fly'], item.rvalue),
@@ -117,6 +145,34 @@ const { chromium } = require('playwright');
         m_f:  num(item['mvalue - fly'], item.mvalue),
         m_fr: num(item['mvalue - fly&ride'], item.mvalue)
       };
+
+      // Сравниваем с прошлым значением в репозитории
+      const prev = prevPets[name];
+      let trend = (prev && prev.trend) ? prev.trend : 'stable';
+
+      // Проверяем также встроенные поля спроса/тренда на самом Elvebredd, если есть
+      const rawTrend = String(item.trend || item.demand || item.status || '').toLowerCase();
+      if (rawTrend.includes('up') || rawTrend.includes('rise') || rawTrend.includes('overpay')) {
+        trend = 'up';
+      } else if (rawTrend.includes('down') || rawTrend.includes('drop') || rawTrend.includes('htt') || rawTrend.includes('unstable')) {
+        trend = 'down';
+      } else if (prev) {
+        const oldScore = getScore(prev);
+        const newScore = getScore(petObj);
+        if (oldScore > 0 && newScore > 0) {
+          if (newScore > oldScore * 1.005) {
+            trend = 'up';
+          } else if (newScore < oldScore * 0.995) {
+            trend = 'down';
+          }
+        }
+      }
+
+      if (trend === 'up') upCount++;
+      if (trend === 'down') downCount++;
+
+      petObj.trend = trend;
+      compact.pets[name] = petObj;
     }
   };
 
@@ -129,5 +185,5 @@ const { chromium } = require('playwright');
   }
 
   fs.writeFileSync('values.json', JSON.stringify(compact));
-  console.log(`Готово! Версия: ${compact.version}, сохранено предметов: ${Object.keys(compact.pets).length}`);
+  console.log(`Готово! Версия: ${compact.version}, предметов: ${Object.keys(compact.pets).length} (▲ UP: ${upCount}, ▼ DOWN: ${downCount})`);
 })();
